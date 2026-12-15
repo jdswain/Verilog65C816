@@ -1,0 +1,208 @@
+# 65-16 Tasks
+
+What we know still needs doing on the 65-16 board, its FPGA, and OS16 on
+it. Written 2026-12-14, after the first boot from floppy on real hardware.
+OS16's long-term backlog stays in `OS16/doc/OS16_ToDo.md`; this list is the
+bring-up work and what it turned up.
+
+## Now: BASIC on the board
+
+Found on 2026-12-15. The black screen after `basic` was not the display.
+Two tracks of the disk (cylinders 77 and 78, head 0) each carried a
+second, stale sector header, left from a format made while INDEX was
+unreliable (before R17 was fixed). Depending on timing, the controller
+read the stale copy: block 2776 failed its CRC, and block 2822 came back as
+zeros. The loader took the short read of `BasicImage.816` as zeros, read an
+entry point of 0, and ran `Load` as the module's body with bank 0 as its
+argument. That zeroed bank 0 (the I/O page, the kernel's variables) and
+copied BASIC to `$00:1400`. The zeroed palette is why the screen stayed
+black after a reset, until the bitstream was reloaded. The tracks were
+re-formatted and rewritten on 2026-12-15 (all 160 tracks swept: no others).
+
+- [x] **Type `basic` on the repaired disk.** Works (2026-12-15): BasicImage
+  read whole (entry 7E72), BASIC in bank $39, 2 MB of user memory at
+  $3A0000, no read errors. The kernel was sent over serial (scratchpad
+  `bus/fdboot.py`); the disk's own `Kernel.img` still predates the loader
+  fix.
+- [x] **The loader fix kept.** `ModuleManager` refuses a module whose
+  code read came up short or whose file ended early ("Cannot read X.816
+  whole") instead of running offset 0. OS16 f83876f.
+- [x] **The diagnostics dropped**: no per-module load line, no bank
+  report; `Floppy` reports a block only once its tries are spent.
+- [ ] **A sector-header check tool.** `idscyl`/`idsall` (READ ID sweeps of
+  a cylinder, scratchpad `bus/ids`) belong in `fpga/tools/floppy`; `fmtv`
+  should READ ID the whole track after a format and refuse extra headers.
+- [ ] **Check the busy pointer on the board.** The hourglass appears after
+  1 s without the interface asking for an event; tune that threshold on
+  real hardware.
+- [x] **The cache's invalidation** (`cache.v`) keeps one pending report,
+  and a second would replace it. It cannot come: the blitter and DMA share
+  the memory-master port, whose writes `sdram_burst.v` ends at least 6
+  cycles apart (measured), and a report is acted on within 2 (4 if a line
+  fill ends meanwhile). `sim/tb_cache.v` now fails if a report ever
+  arrives while one is pending, and has 16 back-to-back master writes over
+  cached lines while the CPU reads them (2026-12-16).
+- [ ] **`fdboot.py`** (kernel over serial, the floppy as the boot volume)
+  is worth an option in `tools/serialboot.py`: kernel changes then need no
+  disk rewrite.
+
+## Floppy
+
+- [ ] **Whole-track reads and disk changes: written, to try on the
+  board.** Reads got one sector per turn of the disk (about 2.5 KB/s; 84 s
+  for the kernel, about 170 s more for the desktop). In OS16 f83876f
+  (pushed):
+  - the kernel's `Floppy` driver reads a track at a time into four track
+    buffers per drive (least recently used replaced, from the
+    `MemoryManager`). No time limit (Jason, 2026-12-16): a buffer is filled
+    only by a whole track read without error; a write goes to the disk,
+    then into the buffer holding its track; a failed write drops that
+    buffer (not on a protected disk); a disk taken out drops them all.
+  - What is known of a disk (density, head, buffers) is the drive's, not
+    the driver's. The disk-changed line (DIR bit 7) is read before and
+    after every transfer; a driver serves the disk it first used and fails
+    with `errChanged` (new in `BlockDriver`, with `Changed`) once that
+    disk is out. `Volumes` unmounts such a volume by itself, writing
+    nothing, and makes a new driver (the root stays mounted, its I/O
+    failing). Jason's model: automatic unmounting, writes flushed, a
+    floppy-only system the rare case.
+  - Tests: `FloppyTest` (random reads and writes through two drivers,
+    checked block by block; catches a missing write-through) and
+    `SwapTest` (em16 `-swap1`, new in a scratch 65Tools: the volume
+    unmounted by itself, old driver refused, the new disk read from disk
+    not buffers, neither image written). `GCTest`'s "a bank on" now
+    checks only that the block is past the bank's end (where the heap
+    goes on moved with the kernel's size).
+  - `BootManager` reads a track at a time into one buffer at `$10:0000`;
+    built into scratchpad `mousefix/soc816-trk.fs` (RES=1024, clean ROM).
+  - On the board, first: `fpga/tools/floppy/dskchg` from MiniMon. Bit 7
+    must set when the disk is taken out and clear on a step with one in.
+    If it never sets (R21, or not wired) a swap goes unseen; if it never
+    clears (or the drive gives READY on pin 34) the kernel will not read
+    the drive. Then load `soc816-trk.fs` to SRAM, write
+    `board-floppy12.img` (runs in scratchpad `bus/run12`, 2824 sectors),
+    time the boot to the Terminal, and take the disk out and put it back
+    under the Terminal (the serial port says "the disk in FD0 was taken
+    out"; the root's reads then fail, by design).
+  - A retry stops once the disk is out: a try with no disk can wait 2 s,
+    and a disk put in meanwhile must not get the block. Full suite 87/87
+    before that last change; the floppy, file system and volume tests
+    after it.
+- [x] **The board image was full** (one cluster free, `mem` left out).
+  Spelling's dictionary (241 KB) went in because Edit imports Spelling,
+  but only Write needs it. `mkfloppy -D` now leaves it out, and the apps
+  volume (`try-apps`, `board-apps`, the board floppy) uses it:
+  `board-floppy11.img` has `mem` back and 239 KB free. Without a
+  dictionary, Spelling takes every word as right. OS16 f83876f. The
+  fonts (272 KB) are the next largest.
+- [ ] **Harden the controller handling** (BootManager and `Floppy`):
+  - probe 500 kbit/s first when finding the density;
+  - bound every wait;
+  - on a hang, reset the controller and then recalibrate. A reset sets
+    the cylinder count to 0 without moving the head, and an implied seek
+    then drives the head inward.
+- [ ] **Write through OS16 on the board.** So far only the test program
+  (`secio`) has written; the kernel's `WriteBlock` has not.
+- [ ] **Disk changes.** Written (above): the driver reads DSKCHG, and
+  Volumes unmounts by itself. To check on the board with `dskchg`.
+- [ ] **Other densities.** 720K (250 kbit/s) and 2.88M (1 Mbit/s) disks
+  are untested on the board.
+- [ ] **Drives X and Y do not boot; the Panasonic does.** The failing
+  boot logged on 2026-12-14 ran the current debug ROM: the Nano stays
+  powered over USB, so its SRAM bitstream survives drive swaps. Every read
+  of sector 0 ended in "missing address mark" at 250, 500 and 1000 kbit/s:
+  the drive saw no sector headers at all. The suspect is the density
+  select on pin 2 (see JP1 below). Try pin 2 tied to ground and left
+  floating, then check each drive from MiniMon: INDEX timing (`idxtime`,
+  which also shows 300 or 360 rpm), seeks with READ ID (`drvmap`), and
+  reading the boot sectors (`secio` verify). Jason has more drives to try.
+
+## Kernel follow-ups from the lock work
+
+- [ ] **SmbFS's share lock** is hand-rolled. It takes over a lock whose
+  owner has ended, but process numbers are reused, so a new process can
+  inherit it. Move it to `ProcessManager.Lock`.
+- [ ] **Drivers without locks:** SCSI (`SCSIManager`, `SCSIDisk`), the SD
+  card, and the network interfaces. `Volumes` probes disks directly
+  while FatFS may be using the same bus.
+- [ ] **ModuleManager's window.** While an import's body runs, the
+  loader's lock is let go. In that time another process could drop a
+  module the half-loaded one has already resolved but not yet counted.
+  The window is narrow; close it.
+- [ ] **em16 floppy timing.** Add an option, like `-scsitiming`, so that
+  transfers take real time and races show up in the suite (LoadRace
+  passes today only because I/O never sleeps). em16 is shared: build it in
+  scratch and coordinate the swap.
+- [ ] **Lock waiters poll** every tick or two instead of being woken.
+  That is fine for disks; revisit if a lock gets busy.
+- [ ] **`Out` from two processes interleaves** (an existing bug). Lock
+  reports can mix with other output.
+
+## ROM and FPGA
+
+- [ ] **Clean boot ROM.** Remove the debug prints from the BootManager
+  copy in the mousefix tree, keep the retry changes, and build the ROM.
+- [ ] **Bitstream at 1024x768.** The fpga Makefile defaults to
+  `RES=640`, which garbles the screen on this board: build with
+  `make bit RES=1024`, or change the default.
+- [ ] **Flash** the clean ROM and bitstream (programmer op 9), only with
+  Jason's go-ahead. Everything so far has been loaded to SRAM.
+- [ ] **Reset delay.** After a reset, MiniMon comes up only after about
+  4 minutes unless a CR arrives in the first 0.2 s (`holdboot.py`).
+  Shorten it now that the floppy boots.
+- [ ] **Timing:** `sys_clk` 41.3 MHz meets 40.5 MHz. `clk_pix5p` has
+  TNS -7.039 ns on its 4 serializer paths, which are known; keep an eye on
+  it.
+- [ ] **Samsung monitor** blanks under graphics and blit traffic (a TV
+  holds). Parked; the next idea is 54 MHz reduced blanking. On 2026-12-14
+  the flashing came back for one boot cycle and stopped when OS16 locked
+  up, which fits traffic as the trigger: drawing stops when OS16 does.
+  Since then the board drives a small LCD with a Realtek (RTD) controller
+  board: note whether it flashes too.
+- [ ] **OS16 locked up** on that same boot (old kernel, `board-floppy5`;
+  which bitstream is not known). Nothing was logged. The serial port is
+  now logged across power cycles (scratchpad `bus/live/`), so the next
+  lockup shows any trap or lock report.
+
+## Board and PCB
+
+- [ ] **Floppy pull-ups.** R17 (INDEX) needed resoldering. Inspect R18
+  (TRK0), R19 (WP), R20 (RDATA) and R21 (DSKCHG) for the same fault.
+- [ ] **JP1, "DENSEL polarity", has no inverted signal.** Pin 1 is the
+  82077AA's DENSEL (U1.49), pin 2 goes to the floppy's pin 2, and pin 3
+  is `~DENSEL`, which nothing drives. So pin 2 can only be DENSEL or
+  floating; a drive that needs the other level for high density gets
+  nothing. Add the inverter (or a pull-down option) in the next revision.
+- [ ] **Mirrored mini-DIN footprints.** J1 (ADB) is mirrored 1-2 and 3-4.
+  The library is fixed but the PCB is not; J2 and J3 (serial) are likely
+  the same. Fix them in the next PCB revision.
+- [ ] **The final board** carries the FPGA (4 layers, 180 x 150 mm); see
+  `docs/Hardware.md`.
+
+## Commits and housekeeping
+
+- [x] **em16 `-swap0`/`-swap1`**: 65Tools da4a62d, pushed 2026-12-16;
+  `bin/em16` swapped (os16-3a's ok), the old one `bin/em16.before-swap`.
+- [x] **The OS16 work committed**: f83876f (2026-12-16), full suite
+  87/87, a fresh clone built; pushed 2026-12-16 with the six Write
+  commits under it (Jason's go-ahead). It held:
+  - motors `$30` and `Result` waiting for RQM;
+  - floppy retries (BootManager and `Floppy`) and their docs;
+  - `LoadRace` and `LockTest`;
+  - the locks (`ProcessManager`, `Files`, `FatFS`, `Volumes`,
+    `ModuleManager`, `Floppy`) and the busy pointer, with their docs.
+- [x] **`OS16_ToDo.md` updated** in f83876f:
+  - "Reentrant modules" is mostly done; what is left is the drivers above
+    and SmbFS.
+  - "WAI in the idle process" looks done already: `Idle` calls
+    `InterruptManager.Wait`.
+- [x] **Save the bus test programs.** Moved 2026-12-14 to `fpga/tools/floppy`
+  (its README lists them, `dskchg` among them), with `holdboot.py` in
+  `fpga/tools`; committed 2026-12-16. Their `.lst` listings are ignored.
+- [ ] **The MiniMon `console.asm` / `adb_host.v` mouse fix** belongs to
+  another session and is uncommitted there. Leave it to that session.
+
+## Later
+
+- [ ] Blitter anti-aliased text (2-bit coverage plus a table in the
+  PATTERN registers); deferred 2026-10-29.

@@ -5,6 +5,9 @@
 //   * a read behind a buffered write must not see stale memory
 //   * a write-through must reach SDRAM even when it misses the cache
 //   * a line eviction must not lose a write that only updated the cache
+//   * a master's write reported while the cache still works on the last
+//     report would replace it (cache.v keeps one): the controller spaces
+//     them further apart than that, which the monitor below checks
 //============================================================================
 `timescale 1ns / 1ps
 `default_nettype none
@@ -117,8 +120,16 @@ module tb_cache;
         end
     endtask
 
-    integer i, miss_c, hit_c, first_c, next_c, last_c, tseq0;
+    integer i, k, j, miss_c, hit_c, first_c, next_c, last_c, tseq0;
     reg [22:0] ea;
+
+    // Every master write's report must find the last one acted on: cache.v
+    // holds one at a time, and a second would replace it.
+    always @(posedge clk)
+        if (rst_n && x_done && x_we && u_cache.inv_pend) begin
+            $display("FAIL: a master write reported while the last report was pending");
+            errors = errors + 1;
+        end
 
     initial begin
         repeat (5) @(posedge clk); rst_n = 1;
@@ -240,6 +251,20 @@ module tb_cache;
             expect(23'h007010 + ((i + 2) % 4), i[7:0], "after racing write, held");
         end
         $display("master-write coherency: %0d error(s)", errors);
+
+        // Master writes back to back, as fast as the port takes them (a DMA
+        // transfer and a blit together), over four cached lines while the CPU
+        // reads them: every word must then read back new.
+        for (i = 0; i < 64; i = i + 1) cwrite(23'h00A000 + i[22:0], 8'h00);
+        for (i = 0; i < 4; i = i + 1) cread(23'h00A000 + i * 16, v);
+        fork
+            for (k = 0; k < 16; k = k + 1) xwrite(23'h00A000 + k * 4, {4{k[7:0] + 8'h40}});
+            for (j = 0; j < 60; j = j + 1) cread(23'h00A000 + ((j * 7) % 64), v);
+        join
+        repeat (8) @(posedge clk);
+        for (k = 0; k < 16; k = k + 1)
+            expect(23'h00A000 + k * 4 + (k % 4), 8'h40 + k[7:0], "back-to-back master writes");
+        $display("back-to-back master writes: %0d error(s)", errors);
 
         // ---- sequential byte cost, the way instruction fetch behaves ----
         for (i = 0; i < 16; i = i + 1) cwrite(23'h004000 + i[22:0], i[7:0]);

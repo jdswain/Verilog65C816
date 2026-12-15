@@ -32,6 +32,8 @@ impl/
 # RAM programs: keep the sources
 /fpga/apps/*.hex
 /fpga/apps/*.lst
+/fpga/tools/floppy/*.hex
+/fpga/tools/floppy/*.lst
 /irqwait.mem
 /sim_irqwait
 /sim816x
