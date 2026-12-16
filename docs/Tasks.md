@@ -133,11 +133,18 @@ re-formatted and rewritten on 2026-12-15 (all 160 tracks swept: no others).
   Disk Tool then opened at once. That kernel is on a new disk as
   board-floppy13, written at the right rate (below): the kernel in 11 s,
   the desktop about 10 s later.
-- [ ] **Disk Tool did not start** on board-floppy13's first boot (the
-  Terminal did), with the 53C80 fitted, its bus terminated and more IRQ
-  jumpers in. It opened before the jumpers went in. Volumes makes the
-  SCSI bus only when Disk Tool first scans; Reset pulses RST, and the
-  53C80's interrupt for it now reaches IRQ#.
+- [x] **Disk Tool did not start** on board-floppy13's first boot: not a
+  bug. Startup.txt names only the Terminal and the Workspace.
+- [ ] **The keyboard is dead after boot** until it is unplugged and
+  plugged in again; the mouse works. ADB, with the bitstream from the
+  mousefix tree (soc816-trk.fs, flashed), whose `adb_host.v` has the
+  other session's SRQ change (uncommitted).
+- [ ] **A cold power-up did not find the kernel** on the floppy (once,
+  2026-12-16, U15 just fitted): the boot ROM tried for 54 s and went to
+  MiniMon, though the disk then read perfectly from MiniMon and a reload
+  booted it. Perhaps the disk was not in, or the drive not ready at power
+  on: InitFDC turns the motors on and reads sector 0 at once, a few tries.
+  Watch the next cold starts; if it happens again, wait for the drive.
 - [ ] **The 53C80 and the ENC424J600 on the board, 2026-12-16.**
   - SCSI: the 53C80 answers (TCR written and read back). With F1 missing,
     the terminators had no TERMPWR and pulled every line low (CSB 7F);
@@ -159,9 +166,32 @@ re-formatted and rewritten on 2026-12-15 (all 160 tracks swept: no others).
     once R38 was resoldered. LED B (green, pins 9-10) does not light
     either way round on a diode test: an open LED or joint. Hardware.md's
     "check the LED polarity" can then be closed for A.
-  - Still to do: U15 (74LVC1G07) is not fitted, so the ENC's interrupt
-    does not reach IRQ#; OS16's Enc needs it. Then OS16's net stack on a
-    real network (DHCP, ping).
+  - U15 fitted. Its first test showed no IRQ# from the ENC's /INT; after
+    probing it passed five of five (a marginal joint, probably: reflow U15,
+    check JP11 seats). The probing also reset the ENC once.
+- [ ] **OS16's network on the board, 2026-12-16** (board-net2: BASIC,
+  Hello, Control Panel and httpd left off to fit, Disk Tool too, for room).
+  - **No frames at 100 Mbit/s.** The link comes up 100 full (the switch
+    agrees), but the ENC receives nothing, not even CRC errors; at 10
+    Mbit/s (PHANA 0061h) it took 107 frames in 10 s, all good. Figure 2-5
+    is followed (6.8 nF in series with TPIN, 49.9R to 10 nF), so suspect a
+    fitted part: R43/R44 open or wrong (the receiver would see twice the
+    signal), C35-C37. Check U13 pins 16-17: about 100R, power off.
+  - **The DMA checksum's byte order.** EDMACS is in network order (7E10h
+    the high byte; DS39935C's {89h, ABh, CDh}: A9h, 53h), and so is its
+    seed. Enc wrote and read it the other way, as em16's model has it, so
+    every UDP datagram failed (ip received 399, udp bad 399) and ours went
+    out wrong (DHCP never answered). Fixed in Enc (GetCS, PutCS; OS16
+    93ae39f) and in em16's EmEth (65Tools b365fb4); with it, at 10
+    Mbit/s: DHCP bound, ping, a share of tahi mounted (not writable: its
+    permissions?).
+  - **A warm restart halted OS16**: "IRQ held, nothing claims it: ISTAT
+    08". The ENC has no reset line, so it keeps its interrupt across a
+    reload or reset, and nothing claims it until Enc loads.
+    InterruptManager.Init now clears its INTIE first (OS16 93ae39f; not
+    yet on board-net2's kernel).
+  - Ping took 2 ms to 1 s while the interrupt did not reach IRQ# (the
+    net process woke on its 1 s poll); retest now it does.
 - [ ] **U18 (SN74LV27A, the RTC's select glue) smoked** when the Ethernet
   parts were fitted. The PCB checks out (nets match the 74x27 pinout,
   +5V on 14, GND on 7, outputs drive only inputs; KiCad DRC: no shorts).
