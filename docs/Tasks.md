@@ -117,6 +117,59 @@ re-formatted and rewritten on 2026-12-15 (all 160 tracks swept: no others).
   which also shows 300 or 360 rpm), seeks with READ ID (`drvmap`), and
   reading the boot sectors (`secio` verify). Jason has more drives to try.
 
+- [x] **On the board, 2026-12-16** (soc816-trk.fs, board-floppy12 then
+  kernels over serial): the boot ROM loads the kernel in 11 s (was 81).
+  Found and fixed (OS16 c65e97e):
+  - the desktop read 176 tracks with 4 buffers per drive (the FAT, the
+    root and directories far out on tracks 52 and 55 evicted for every
+    module): 16 buffers, each the disk's track size, read 76 (36 s);
+  - an empty SCSI slot reads $FF, so SCSIManager's probe claimed every
+    card interrupt once Volumes had scanned: it now checks the 53C80
+    answers (TCR written and read back) before installing it;
+  - drive 1 absent: RECALIBRATE ends in equipment check (ST0 71), and a
+    READ ID of it never ends (MSR 70, no index pulses), which jammed the
+    controller and hung Disk Tool. Equipment check twice now means no
+    drive, and a command with no result resets the controller.
+  Disk Tool then opened at once. That kernel is on a new disk as
+  board-floppy13, written at the right rate (below): the kernel in 11 s,
+  the desktop about 10 s later.
+- [ ] **Disk Tool did not start** on board-floppy13's first boot (the
+  Terminal did), with the 53C80 fitted, its bus terminated and more IRQ
+  jumpers in. It opened before the jumpers went in. Volumes makes the
+  SCSI bus only when Disk Tool first scans; Reset pulses RST, and the
+  53C80's interrupt for it now reaches IRQ#.
+- [ ] **The 53C80 and the ENC424J600 on the board, 2026-12-16.**
+  - SCSI: the 53C80 answers (TCR written and read back). With F1 missing,
+    the terminators had no TERMPWR and pulled every line low (CSB 7F);
+    with F1 fitted each data and control line drives and reads back, the
+    parity bit right. No disk yet (one is on its way).
+  - Ethernet: R45 (AD<14:9> pull-up) was open, so every address landed in
+    the packet RAM (writes to ESTAT stuck). Resoldered, the registers read
+    their reset values; device ID 001, rev 1, MAC 8C:71:12:8D:B0:F3.
+    `enctest` (`fpga/tools/eth`): PHY loopback, 32 frames
+    of 60-1455 bytes by the CPU and 32 by DMA channel 2 both ways, every
+    byte right. Channel 2's first run on the board.
+  - **Y1 and Y2 were swapped**: the 82077AA had 25 MHz (floppy at 521
+    kbit/s), the ENC 24 MHz (100 Mbit/s up 0.65 s, down 1.3 s, over and
+    over; 10 Mbit/s held). Swapped back, 100 Mbit/s full duplex holds.
+    Disks the board wrote before may not read in other drives (the USB
+    floppy's read errors). The old boot disk's cylinders 76-79 would not
+    format; a new disk formatted all 160 tracks.
+  - Jack LEDs: LED A (amber) has its anode on pin 12, as drawn; it lit
+    once R38 was resoldered. LED B (green, pins 9-10) does not light
+    either way round on a diode test: an open LED or joint. Hardware.md's
+    "check the LED polarity" can then be closed for A.
+  - Still to do: U15 (74LVC1G07) is not fitted, so the ENC's interrupt
+    does not reach IRQ#; OS16's Enc needs it. Then OS16's net stack on a
+    real network (DHCP, ping).
+- [ ] **U18 (SN74LV27A, the RTC's select glue) smoked** when the Ethernet
+  parts were fitted. The PCB checks out (nets match the 74x27 pinout,
+  +5V on 14, GND on 7, outputs drive only inputs; KiCad DRC: no shorts).
+  Check the part's marking (U16, a 74HC74, is also SOIC-14: in U18's
+  place its pin 5 Q drives a grounded pad), bridges at 4-5 and 9-10-11,
+  pads 14-7 with it off. Ethernet does not need U18; remove the dead one,
+  whose inputs share A0, ~WR and ~SEL7 with the floppy controller.
+
 ## Kernel follow-ups from the lock work
 
 - [ ] **SmbFS's share lock** is hand-rolled. It takes over a lock whose
@@ -146,7 +199,9 @@ re-formatted and rewritten on 2026-12-15 (all 160 tracks swept: no others).
   `RES=640`, which garbles the screen on this board: build with
   `make bit RES=1024`, or change the default.
 - [ ] **Flash** the clean ROM and bitstream (programmer op 9), only with
-  Jason's go-ahead. Everything so far has been loaded to SRAM.
+  Jason's go-ahead. Flashed 2026-12-16, with it: soc816-trk.fs (the
+  whole-track boot ROM, its debug prints still in). Flash again once the
+  clean ROM is built.
 - [ ] **Reset delay.** After a reset, MiniMon comes up only after about
   4 minutes unless a CR arrives in the first 0.2 s (`holdboot.py`).
   Shorten it now that the floppy boots.
@@ -166,6 +221,20 @@ re-formatted and rewritten on 2026-12-15 (all 160 tracks swept: no others).
 
 ## Board and PCB
 
+### Board issues: the next revision
+
+Design faults and additions for the next carrier PCB. Add to it as they
+turn up.
+
+- [ ] **Inverted mini-DIN connectors.** J1 (ADB) is mirrored, measured
+  1-2 and 3-4; J2 and J3 (serial) are probably the same. The library is
+  fixed, the PCB is not (below).
+- [ ] **JP1 has no inverted DENSEL** (below).
+- [ ] **Add an LCD power connector.**
+- [ ] **Add sound.**
+
+### Fitting and checks
+
 - [ ] **Floppy pull-ups.** R17 (INDEX) needed resoldering. Inspect R18
   (TRK0), R19 (WP), R20 (RDATA) and R21 (DSKCHG) for the same fault.
 - [ ] **JP1, "DENSEL polarity", has no inverted signal.** Pin 1 is the
@@ -178,6 +247,19 @@ re-formatted and rewritten on 2026-12-15 (all 160 tracks swept: no others).
   the same. Fix them in the next PCB revision.
 - [ ] **The final board** carries the FPGA (4 layers, 180 x 150 mm); see
   `docs/Hardware.md`.
+
+## Board bring-up still to do
+
+- [ ] **Test a SCSI disk.** The 53C80 and the terminated bus check out
+  from MiniMon (2026-12-16); the disk is in the post. Then Volumes, Disk
+  Tool and SCSIDisk on it, and DMA channel 0.
+- [ ] **Complete and test serial.** The SCC's line drivers are not fitted
+  yet, and J2 and J3 are probably mirrored like J1 (see above).
+- [ ] **Complete and test soft power.** Off from the Nano's LED pin (never
+  PWM it), `PS_ON#` on JP4; see `docs/Hardware.md`.
+- [ ] **Complete and test the RTC.** The DS12C887 on select 7, with U18
+  (SN74LV27A) as its glue: replace the one that smoked (see above), then
+  OS16's `Clock` and `RtcTest` on the board.
 
 ## Commits and housekeeping
 
