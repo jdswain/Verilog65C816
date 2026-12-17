@@ -138,7 +138,9 @@ re-formatted and rewritten on 2026-12-15 (all 160 tracks swept: no others).
 - [ ] **The keyboard is dead after boot** until it is unplugged and
   plugged in again; the mouse works. ADB, with the bitstream from the
   mousefix tree (soc816-trk.fs, flashed), whose `adb_host.v` has the
-  other session's SRQ change (uncommitted).
+  other session's SRQ change (uncommitted). 2026-12-17: intermittent; it
+  worked for the last few boots. Perhaps power: ADB runs on +5V, and a
+  low +5V has faked a stuck ADB before. On the next failure, measure TP1.
 - [ ] **A cold power-up did not find the kernel** on the floppy (once,
   2026-12-16, U15 just fitted): the boot ROM tried for 54 s and went to
   MiniMon, though the disk then read perfectly from MiniMon and a reload
@@ -165,7 +167,13 @@ re-formatted and rewritten on 2026-12-15 (all 160 tracks swept: no others).
   - Jack LEDs: LED A (amber) has its anode on pin 12, as drawn; it lit
     once R38 was resoldered. LED B (green, pins 9-10) does not light
     either way round on a diode test: an open LED or joint. Hardware.md's
-    "check the LED polarity" can then be closed for A.
+    "check the LED polarity" can then be closed for A. 2026-12-17: LED B
+    is dead in the jack. With EIDLED's LBCFG at 0001 (always on) the
+    ENC's pin 9 gives 3.3 V at both ends of R39 (180R, no bridge), so no
+    current flows; on the diode test J12 pins 10-9 read 0.84 V one way and
+    OL the other, against LED A's lit 1.9 V. Replace J12 (HR911105A) to
+    have it. OS16 614edf0 sets LED A for 100 Mbit/s and LED B for the
+    link and its frames.
   - U15 fitted. Its first test showed no IRQ# from the ENC's /INT; after
     probing it passed five of five (a marginal joint, probably: reflow U15,
     check JP11 seats). The probing also reset the ENC once. 2026-12-17:
@@ -260,7 +268,12 @@ re-formatted and rewritten on 2026-12-15 (all 160 tracks swept: no others).
   the flashing came back for one boot cycle and stopped when OS16 locked
   up, which fits traffic as the trigger: drawing stops when OS16 does.
   Since then the board drives a small LCD with a Realtek (RTD) controller
-  board: note whether it flashes too.
+  board: note whether it flashes too. 2026-12-17: it does, sometimes, so
+  this is not the Samsung alone.
+- [ ] **Sparkle**: small dots on the screen, most noticeable on a black
+  background (the LCD, 2026-12-17). Dots like these are usually TMDS bit
+  errors, from a marginal link or serializer timing (`clk_pix5p`'s TNS,
+  above); the same cause could drop the sync and flash the screen black.
 - [ ] **OS16 locked up** on that same boot (old kernel, `board-floppy5`;
   which bitstream is not known). Nothing was logged. The serial port is
   now logged across power cycles (scratchpad `bus/live/`), so the next
