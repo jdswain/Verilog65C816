@@ -168,8 +168,13 @@ re-formatted and rewritten on 2026-12-15 (all 160 tracks swept: no others).
     "check the LED polarity" can then be closed for A.
   - U15 fitted. Its first test showed no IRQ# from the ENC's /INT; after
     probing it passed five of five (a marginal joint, probably: reflow U15,
-    check JP11 seats). The probing also reset the ENC once.
-- [ ] **OS16's network on the board, 2026-12-16** (board-net2: BASIC,
+    check JP11 seats). The probing also reset the ENC once. 2026-12-17:
+    no IRQ# again, five of five: /INT (ENC pin 24) and U15 pin 2 at 0 V,
+    pin 4 at 3.3 V. Pin 3 (GND) was not soldered: 0 V at the pad, 2.4 V on
+    the lead. Reflowed: this Mac's pings answered in 4.7-7 ms over Wi-Fi
+    (the router's 2-3.5 ms), and the board's ping of the router a steady
+    3 ms.
+- [x] **OS16's network on the board, 2026-12-16** (board-net2: BASIC,
   Hello, Control Panel and httpd left off to fit, Disk Tool too, for room).
   - **No frames at 100 Mbit/s.** The link comes up 100 full (the switch
     agrees), but the ENC receives nothing, not even CRC errors; at 10
@@ -177,6 +182,12 @@ re-formatted and rewritten on 2026-12-15 (all 160 tracks swept: no others).
     is followed (6.8 nF in series with TPIN, 49.9R to 10 nF), so suspect a
     fitted part: R43/R44 open or wrong (the receiver would see twice the
     signal), C35-C37. Check U13 pins 16-17: about 100R, power off.
+    2026-12-17: fixed by resoldering those Rs and Cs. encrx at 05E1h: link
+    100 full (PHSTAT3 1058), 144 frames in 10 s, no CRC errors. The
+    network disk now has board-net3 (OS16 93ae39f: 10/100, both fixes;
+    Edit's /Library/Edit/Settings, written by OS16, carried over). `net`
+    now shows the speed too ("link up, 100 Mbit/s, full duplex"; OS16
+    2500c33).
   - **The DMA checksum's byte order.** EDMACS is in network order (7E10h
     the high byte; DS39935C's {89h, ABh, CDh}: A9h, 53h), and so is its
     seed. Enc wrote and read it the other way, as em16's model has it, so
@@ -188,10 +199,16 @@ re-formatted and rewritten on 2026-12-15 (all 160 tracks swept: no others).
   - **A warm restart halted OS16**: "IRQ held, nothing claims it: ISTAT
     08". The ENC has no reset line, so it keeps its interrupt across a
     reload or reset, and nothing claims it until Enc loads.
-    InterruptManager.Init now clears its INTIE first (OS16 93ae39f; not
-    yet on board-net2's kernel).
+    InterruptManager.Init now clears its INTIE first (OS16 93ae39f).
   - Ping took 2 ms to 1 s while the interrupt did not reach IRQ# (the
-    net process woke on its 1 s poll); retest now it does.
+    net process woke on its 1 s poll); retest now it does. With it working
+    (2026-12-16): a steady 20 ms to the router, while the board answered
+    this Mac's pings in about 4.5 ms over Wi-Fi and em16's ping tool
+    measures 3 ms: the 20 ms is not explained, but after U15's ground
+    was reflowed it was 3 ms (perhaps the joint was already failing).
+    Without it (2026-12-17, U15 pin 3): pings at 0.5 s queue up and are
+    answered one a second, as a queued transmit starts only when Poll
+    sees the last one done.
 - [ ] **U18 (SN74LV27A, the RTC's select glue) smoked** when the Ethernet
   parts were fitted. The PCB checks out (nets match the 74x27 pinout,
   +5V on 14, GND on 7, outputs drive only inputs; KiCad DRC: no shorts).
