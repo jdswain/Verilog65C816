@@ -315,8 +315,22 @@ turn up.
   Tool and SCSIDisk on it, and DMA channel 0.
 - [ ] **Complete and test serial.** The SCC's line drivers are not fitted
   yet, and J2 and J3 are probably mirrored like J1 (see above).
-- [ ] **Complete and test soft power.** Off from the Nano's LED pin (never
-  PWM it), `PS_ON#` on JP4; see `docs/Hardware.md`.
+- [x] **Soft power** works (2026-12-18). With JP4's shunt out, the supply
+  stays off when the Pico's input comes on, the power key turns it on,
+  and holding the key for 4 s turns it off (the FPGA's off burst on the
+  Nano's LED pin). JP5 stays on when running without USB, so the key
+  powers the Nano too; take it out when USB is plugged in. Two faults on
+  the way, both Q2:
+  - Q2's source pin was not soldered: the latch set, but `PS_ON#` stayed
+    at 4.8 V.
+  - After that rework, Q2 was shorted drain to source: the supply came
+    on with its input, and the off burst cleared the latch (U16 pin 5 at
+    0 V) without turning it off. A new 2N7002 cured both.
+- [ ] **Power off from software.** Nothing in OS16 uses `$0480` yet. It
+  needs a Shut Down that closes the files and then writes `$A5` to
+  `$0482`, and the power key's `PRESSED` interrupt to offer it. The
+  software off has not been tried from MiniMon either, though the 4 s
+  hold uses the same burst.
 - [ ] **Complete and test the RTC.** The DS12C887 on select 7, with U18
   (SN74LV27A) as its glue: replace the one that smoked (see above), then
   OS16's `Clock` and `RtcTest` on the board.
