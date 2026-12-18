@@ -26,8 +26,8 @@
 	fifo = fdc+5
 	ccr  = fdc+7
 	dir  = fdc+7		;read: bit 7 the selected drive's DSKCHG
-	scc_actl  = $0822
-	scc_adata = $0823
+	scc_bctl  = $0820
+	scc_bdata = $0821
 	res  = $3000
 	dorv = res+$f1
 	tcyl = res+$f6
@@ -74,7 +74,7 @@ clr	stz res,x
 
 loop	ldx #1
 	jsr delayms
-	lda scc_actl		;a key: RR0 bit 0
+	lda scc_bctl		;a key: RR0 bit 0
 	and #$01
 	bne quit
 	lda dir
@@ -109,7 +109,7 @@ lp2	lda last
 	jsr showdir
 	jmp loop
 
-quit	lda scc_adata		;the key, taken
+quit	lda scc_bdata		;the key, taken
 	jsr recal
 	lda #$04		;motors off
 	sta dor
@@ -170,11 +170,11 @@ seekc	sta tcyl
 
 ;;; A character out on the serial port
 putc	pha
-pc1	lda scc_actl
+pc1	lda scc_bctl
 	and #$04
 	beq pc1
 	pla
-	sta scc_adata
+	sta scc_bdata
 	rts
 
 ;;; RECALIBRATE the drive, then wait for its seek end

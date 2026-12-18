@@ -18,7 +18,7 @@ Two hard-won details about this board's USB bridge:
   * Closing and reopening the UART wedges it. Everything here runs on a single
     file descriptor, changing line settings with termios rather than reopening.
 
-With the carrier, the console is its own serial port (J2), on a USB serial
+With the carrier, the console is its own serial port (J3), on a USB serial
 adapter: set BOARD_PORT to the adapter's /dev/cu.* and everything here uses
 that instead. Without it, the port is the bridge's, as above.
 

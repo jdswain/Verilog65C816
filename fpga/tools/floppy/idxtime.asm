@@ -20,8 +20,8 @@
 	fifo = fdc+5
 	ccr  = fdc+7
 	chan = $0410
-	scc_actl  = $0822
-	scc_adata = $0823
+	scc_bctl  = $0820
+	scc_bdata = $0821
 	res  = $3000
 	dorv = res+$f1
 	cnt  = res+$f2
@@ -163,11 +163,11 @@ ba10	rts
 
 ;;; A character out on the serial port
 putc	pha
-pc1	lda scc_actl
+pc1	lda scc_bctl
 	and #$04
 	beq pc1
 	pla
-	sta scc_adata
+	sta scc_bdata
 	rts
 
 ;;; RECALIBRATE the drive, then wait for its seek end

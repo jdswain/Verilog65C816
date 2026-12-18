@@ -23,8 +23,8 @@
 
 	extc      = $0340		;write bit 0: hold RES asserted to the cards
 	window    = $0800		;slot n at $0800+n*16, A3-A0 the low nibble
-	scc_actl  = $0822		;RR0 with the pointer at 0: bit 0 a character
-	scc_adata = $0823
+	scc_bctl  = $0820		;RR0 with the pointer at 0: bit 0 a character
+	scc_bdata = $0821
 	work      = $3000		;the slots left this pass
 	passes    = $3002
 
@@ -87,10 +87,10 @@ after	rep #$20
 	inc passes
 	sep #$20
 	longa = off
-	lda scc_actl		;a key on the serial port ends it
+	lda scc_bctl		;a key on the serial port ends it
 	and #1
 	beq again
-	lda scc_adata		;the key taken, so MiniMon doesn't see it
+	lda scc_bdata		;the key taken, so MiniMon doesn't see it
 
 	plb
 	plp

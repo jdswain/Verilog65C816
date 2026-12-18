@@ -25,8 +25,8 @@
 	fifo = fdc+5
 	ccr  = fdc+7		;write: the data rate
 	chan = $0410		;DMA channel 1: ADDR +0, COUNT +4, CTRL +8, STATUS +9
-	scc_actl  = $0822	;RR0 with the pointer at 0: bit 2 transmit empty
-	scc_adata = $0823
+	scc_bctl  = $0820	;RR0 with the pointer at 0: bit 2 transmit empty
+	scc_bdata = $0821
 	fcyl = $2f80
 	ecyl = $2f81
 	res  = $3000
@@ -251,11 +251,11 @@ spec	lda #$03
 
 ;;; A character out on the serial port
 putc	pha
-pc1	lda scc_actl
+pc1	lda scc_bctl
 	and #$04
 	beq pc1
 	pla
-	sta scc_adata
+	sta scc_bdata
 	rts
 
 ;;; RECALIBRATE the drive, then wait for its seek end

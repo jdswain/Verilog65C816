@@ -5,8 +5,8 @@
 // memory and peripherals, and the pixel clock (video_pll.v) for the display,
 // 25.2 MHz for 640x480 or 64.8 MHz for 1024x768. video.v's line buffer is the crossing between them.
 //
-// The serial port is the SCC's channel A. By default that is the carrier's
-// Z85C80, its port J2 at 115200 from its own 7.3728 MHz clock. With
+// The serial port is the SCC's channel B. By default that is the carrier's
+// Z85C80, its port J3 at 115200 from its own 7.3728 MHz clock. With
 // `make bit SCC_EMU=1` the SCC is emulated in the FPGA instead (scc_85c30.v)
 // on the onboard BL616, which presents it to the host as a USB serial
 // device: no carrier or adapter needed. DIVISOR is the system clock over

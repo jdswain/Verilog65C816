@@ -25,8 +25,8 @@
 	ethlo  = $0850		;write: the latch, 7E00h + byte
 	ethdat = $0851		;the byte at the latched address
 	ethhi  = $0852		;write: the latch, 7F00h + byte
-	scc_actl  = $0822
-	scc_adata = $0823
+	scc_bctl  = $0820
+	scc_bdata = $0821
 
 	ETXST    = $00
 	ETXLEN   = $02
@@ -771,11 +771,11 @@ phn_out	jmp putc
 
 ;;; A character out on the serial port
 putc	pha
-pc1	lda scc_actl
+pc1	lda scc_bctl
 	and #$04
 	beq pc1
 	pla
-	sta scc_adata
+	sta scc_bdata
 	rts
 
 ;;; X milliseconds, roughly

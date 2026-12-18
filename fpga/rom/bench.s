@@ -18,8 +18,8 @@ tmr_reload      = $0450
 tmr_ctrl        = $0452
 tmr_ticks       = $0458
 tmr_now         = $0454
-scc_ctl         = $0822
-scc_data        = $0823
+scc_ctl         = $0820
+scc_data        = $0821
 
 run             = $012000       ; where the kernels run (SDRAM)
 rk              = run & $FFFF   ; the kernels' offset in their bank, for a JSR

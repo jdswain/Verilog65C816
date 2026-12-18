@@ -21,8 +21,8 @@
 	msr  = fdc+4
 	fifo = fdc+5
 	ccr  = fdc+7		;write: the data rate
-	scc_actl  = $0822	;RR0 with the pointer at 0: bit 0 a character
-	scc_adata = $0823
+	scc_bctl  = $0820	;RR0 with the pointer at 0: bit 0 a character
+	scc_bdata = $0821
 	res  = $3000
 	dorv = res+$f1		;the DOR, the gate off
 

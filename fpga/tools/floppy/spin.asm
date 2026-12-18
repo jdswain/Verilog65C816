@@ -13,8 +13,8 @@
 	org=$2000
 
 	dor       = $0802
-	scc_actl  = $0822		;RR0 with the pointer at 0: bit 0 a character
-	scc_adata = $0823
+	scc_bctl  = $0820		;RR0 with the pointer at 0: bit 0 a character
+	scc_bdata = $0821
 
 	longa = off
 	longi = on
@@ -28,7 +28,7 @@ start	php
 	lda #$34		;motors A and B, out of reset, drive 0, the gate off
 	sta dor
 	ldx #60000		;10 ms each: 10 minutes
-sp1	lda scc_actl
+sp1	lda scc_bctl
 	and #1
 	bne sp2
 	phx
@@ -38,7 +38,7 @@ sp1	lda scc_actl
 	dex
 	bne sp1
 	bra sp3
-sp2	lda scc_adata
+sp2	lda scc_bdata
 sp3	lda #$04		;motors off
 	sta dor
 	plb

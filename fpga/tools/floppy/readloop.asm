@@ -28,8 +28,8 @@
 	msr  = fdc+4		;RQM 7, DIO 6, non-DMA 5, busy 4, drives seeking 3-0
 	fifo = fdc+5
 	ccr  = fdc+7		;write: the data rate
-	scc_actl  = $0822	;RR0 with the pointer at 0: bit 0 a character
-	scc_adata = $0823
+	scc_bctl  = $0820	;RR0 with the pointer at 0: bit 0 a character
+	scc_bdata = $0821
 	res  = $3000
 	dorv = res+$f1		;the DOR, the gate off
 	chunk = res+$f2		;100 ms waits left for this READ ID
@@ -143,10 +143,10 @@ sp1	dec budget
 	bne sp2
 	sta done
 	inc done
-sp2	lda scc_actl
+sp2	lda scc_bctl
 	and #1
 	beq sp3
-	lda scc_adata
+	lda scc_bdata
 	and #$df
 	cmp #$51		;only q: closing the port sends a stray byte
 	bne sp3

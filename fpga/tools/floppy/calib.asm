@@ -8,8 +8,8 @@
 
 	fdc  = $0800
 	msr  = fdc+4
-	scc_actl  = $0822
-	scc_adata = $0823
+	scc_bctl  = $0820
+	scc_bdata = $0821
 
 	longa = off
 	longi = on
@@ -31,11 +31,11 @@ start	php
 
 ;;; A character out on the serial port
 putc	pha
-pc1	lda scc_actl
+pc1	lda scc_bctl
 	and #$04
 	beq pc1
 	pla
-	sta scc_adata
+	sta scc_bdata
 	rts
 
 ;;; Until the result phase (MSR RQM, DIO, busy), X ms at most: carry set if

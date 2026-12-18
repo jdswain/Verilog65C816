@@ -27,7 +27,7 @@ Each item is marked:
 | CPU, cache, 8 MB SDRAM, boot ROM | 65C816 core, GW2AR-18 | FPGA | Built |
 | Video, 640x480 HDMI, text and 16-colour graphics | | FPGA | Built |
 | Blitter | | FPGA | Built |
-| Console serial | Z85C30 SCC channel A | The carrier's Z85C80, port A on the modem Mini-DIN-8; `make bit SCC_EMU=1` emulates it in the FPGA on the BL616 USB bridge instead | Built, both |
+| Console serial | Z85C30 SCC channel B | The carrier's Z85C80, port B on the printer Mini-DIN-8 (J3); `make bit SCC_EMU=1` emulates it in the FPGA on the BL616 USB bridge instead | Working, both |
 | Keyboard and mouse | ADB host | FPGA, plus a transistor and a divider | Working on a breadboard; Drawn |
 | Two serial ports, Mac Mini-DIN-8s at RS-422/423 levels | Z85C80 SCC half, a 26C31 and two 26C32s | Carrier | Drawn |
 | SCSI, an internal 50-pin header and an external DB-25 | Z85C80 SCSI half (53C80) | Carrier | Drawn |
@@ -443,11 +443,17 @@ the modem port, channel B the printer port.
   unplugged port reads idle with CTS and DCD asserted. The 10k pull-ups on
   `/CTS` and `/DCD` are the '05 gates' loads.
 * `/DTR//REQ` and `/W//REQ` are not connected.
-* **Console:** the real channel A, J2, at 115200 8N1 from the 7.3728 MHz
-  clock on `/RTxCA` (x16, time constant 0). A bitstream built with
-  `make bit SCC_EMU=1` puts the console on the BL616 USB bridge instead,
-  through the FPGA's emulation of channel A, for a Tang Nano without the
-  carrier.
+* **Console:** channel B, J3, at 115200 8N1 from the 7.3728 MHz clock on
+  `/RTxCB` (x16, time constant 0). It was to be channel A, J2, but REV B's
+  Mini-DIN-8 footprints are mirrored, and J3 is the jack refitted on the
+  bottom side ([`docs/Tasks.md`](Tasks.md)); OS16 moved to B on
+  2026-12-18. A bitstream built with `make bit SCC_EMU=1` puts the
+  console on the BL616 USB bridge instead, through the FPGA's emulation
+  of the SCC, for a Tang Nano without the carrier.
+* **Cable:** a Mini-DIN-8 plug to a DE9 female, for a USB serial cable:
+  plug 3 (`TxD-`) to DE9 2, 5 (`RxD-`) to 3, 4 and 8 (`RxD+`) to 5, 1
+  (`HSKo`) to 8 (CTS), 2 (`HSKi`) to 7 (RTS), 7 (`GPi`) to 4 (DTR), and 6
+  open.
 * **Interrupt:** the SCC's `/INT` reaches the IRQ node through JP6; fit it
   for an interrupt-driven port. The console polls.
 
@@ -810,8 +816,11 @@ the real part unchanged.
 driven serial console, at `$0820`-`$0823`. Only a bitstream built with
 `make bit SCC_EMU=1` has it; by default the carrier's own chip answers
 there.
-* Channel A is the board's serial port, on the BL616 USB bridge.
-* Channel B has no pins.
+* One channel has the board's serial port, on the BL616 USB bridge:
+  channel B, OS16's console, from a reset, then the channel whose
+  receiver or transmitter was last turned on, so that images from before
+  the console moved to B, which use A, still run.
+* The other channel has no pins.
 
 It has the real part's register pointer, its three-byte receive FIFO, the
 transmit buffer, the Rx and Tx interrupts, RR3, and the vector in RR2. It

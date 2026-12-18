@@ -1435,8 +1435,8 @@ lookup tables relative to the source file.
 
 ## Serial: the SCC
 
-The console's serial port is channel A of a Z85C30 SCC, the SCC half of the
-Z85C80 that will be on the carrier board ([`docs/Hardware.md`](../docs/Hardware.md)).
+The console's serial port is channel B of a Z85C30 SCC, the SCC half of the
+carrier board's Z85C80, on its J3 ([`docs/Hardware.md`](../docs/Hardware.md)).
 By default the bitstream leaves `$0820`-`$082F` to the carrier's chip, on
 the external bus. Built with `make bit SCC_EMU=1`, `rtl/scc_85c30.v`
 emulates it instead at the same address, on the BL616's serial port, for a
@@ -1445,14 +1445,18 @@ this section is the emulation.
 
 | Address | Register |
 |---|---|
-| `$0820` | channel B control |
+| `$0820` | channel B control: RR0 when the pointer is 0 |
 | `$0821` | channel B data |
-| `$0822` | channel A control: RR0 when the pointer is 0 |
+| `$0822` | channel A control |
 | `$0823` | channel A data |
 
-* **Channel A** is the board's serial port, through the BL616.
-* **Channel B** has no pins: what is written to it is dropped, and it never
-  receives.
+* **The pins.** One channel has the board's serial port, through the
+  BL616: channel B, OS16's console, from a reset, then the channel whose
+  receiver (WR3 bit 0) or transmitter (WR5 bit 3) was last turned on. So
+  MiniMon and OS16 from before the console moved to B (2026-12-18), and
+  Rockwell Forth and Business Basic, which still use A, run unchanged.
+* **The other channel** has no pins: what is written to it is dropped, and
+  it never receives.
 * **Control port.** The first write to a control port sets the register
   pointer (WR0); the next access reads or writes that register and puts the
   pointer back to 0. A read of the control port therefore gives RR0 when
@@ -1485,7 +1489,7 @@ Rockwell Forth and the test ROMs (through `rom/scc.asm`) all use it.
   counts at a fixed 25.2 MHz and is the one to use for a clock tick.
 
 `sim/tb_scc.v` checks the emulation against MiniMon's initialisation, with
-channel A looped back:
+the pins looped back, on channel A and then on B:
 
 ```sh
 iverilog -g2005 -o scc_sim rtl/scc_85c30.v rtl/uart_tx.v rtl/uart_rx.v sim/tb_scc.v

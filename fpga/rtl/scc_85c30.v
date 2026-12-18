@@ -1,11 +1,15 @@
 //============================================================================
 // scc_85c30.v -- the part of a Z85C30 SCC that serial software needs
 //
-// A stand-in for the SCC half of the Z85C80 until the carrier board exists.
-// It sits where the real chip will, so software written against it runs
-// unchanged on the real part. Channel A is the board's serial port (the
-// BL616 USB bridge). Channel B has no pins: what is written to it is
-// discarded and it never receives.
+// A stand-in for the SCC half of the carrier's Z85C80, for a Tang Nano
+// without the carrier (make bit SCC_EMU=1). It sits where the real chip is,
+// so software written against it runs unchanged on the real part. One
+// channel has the board's serial port (the BL616 USB bridge): channel B's
+// from a reset, as OS16's console is B (the carrier's J3), then the channel
+// whose receiver (WR3 bit 0) or transmitter (WR5 bit 3) was last turned on,
+// so images from before the console moved, on channel A, still run. The
+// other channel has no pins: its transmitter is always empty, what is
+// written to it is discarded, and it never receives.
 //
 // Register addressing, as the carrier wires the real chip:
 //   addr[0] = D//C   0 = control, 1 = data
@@ -60,7 +64,7 @@ module scc_85c30 #(
     input  wire       cs,                  // access this cycle
     input  wire       we,
     output wire       int_n,
-    // channel A serial pins
+    // the serial pins, the channel con's
     input  wire       rxd,
     output wire       txd
 );
@@ -88,9 +92,10 @@ module scc_85c30 #(
     // Shared
     reg [7:0] wr2;
     reg [7:0] wr9;
+    reg       con;                         // the channel with the pins: 1 = A
 
     //------------------------------------------------------------------
-    // Channel A's receiver and transmitter
+    // The pins' channel's receiver and transmitter
     //------------------------------------------------------------------
     wire [7:0] rx_bits;
     wire       rx_strobe, rx_frame_err;
@@ -124,18 +129,21 @@ module scc_85c30 #(
     //------------------------------------------------------------------
     // RR0: 7 break, 6 Tx underrun/EOM, 5 CTS, 4 sync/hunt, 3 DCD,
     //      2 Tx buffer empty, 1 zero count, 0 Rx character available
-    wire [7:0] rr0_a = {1'b0, 1'b1, 1'b1, 1'b0, 1'b1, ~tx_full, 1'b0, rx_avail};
-    wire [7:0] rr0_b = {1'b0, 1'b1, 1'b1, 1'b0, 1'b1, 1'b1,     1'b0, 1'b0};
+    // (_p the pins' channel, _n the other)
+    wire [7:0] rr0_p = {1'b0, 1'b1, 1'b1, 1'b0, 1'b1, ~tx_full, 1'b0, rx_avail};
+    wire [7:0] rr0_n = {1'b0, 1'b1, 1'b1, 1'b0, 1'b1, 1'b1,     1'b0, 1'b0};
 
     // RR1: 6 framing error, 5 Rx overrun, 3-1 residue code (011 in async),
     //      0 all sent
-    wire [7:0] rr1_a = {1'b0, rx_avail & fifo[0][8], overrun, 1'b0,
+    wire [7:0] rr1_p = {1'b0, rx_avail & fifo[0][8], overrun, 1'b0,
                         3'b011, ~tx_full & ~tx_busy};
-    wire [7:0] rr1_b = {1'b0, 1'b0, 1'b0, 1'b0, 3'b011, 1'b1};
+    wire [7:0] rr1_n = {1'b0, 1'b0, 1'b0, 1'b0, 3'b011, 1'b1};
 
     // Interrupt pending bits
-    wire rx_mode_a = (wr1[A][4:3] == 2'b01) | (wr1[A][4:3] == 2'b10);
-    wire rx_ip_a   = rx_mode_a & rx_avail;
+    wire rx_mode   = (wr1[con][4:3] == 2'b01) | (wr1[con][4:3] == 2'b10);
+    wire rx_ip     = rx_mode & rx_avail;
+    wire rx_ip_a   = rx_ip & con;
+    wire rx_ip_b   = rx_ip & ~con;
     wire tx_ip_a   = tx_ip[A];
     wire tx_ip_b   = tx_ip[B];
     wire ext_ip_a  = ext_ip[A];
@@ -143,15 +151,16 @@ module scc_85c30 #(
 
     // RR3, readable from channel A only:
     //   5 A Rx, 4 A Tx, 3 A Ext/Status, 2 B Rx, 1 B Tx, 0 B Ext/Status
-    wire [7:0] rr3 = {2'b00, rx_ip_a, tx_ip_a, ext_ip_a, 1'b0, tx_ip_b, ext_ip_b};
+    wire [7:0] rr3 = {2'b00, rx_ip_a, tx_ip_a, ext_ip_a, rx_ip_b, tx_ip_b, ext_ip_b};
 
-    assign int_n = ~(wr9[3] & (rx_ip_a | tx_ip_a | ext_ip_a | tx_ip_b | ext_ip_b));
+    assign int_n = ~(wr9[3] & (rx_ip | tx_ip_a | ext_ip_a | tx_ip_b | ext_ip_b));
 
     // RR2 from channel B: the vector with the highest pending source in it.
     // V3-V1 with status low (WR9 bit 4 = 0), V4-V6 reversed with status high.
     wire [2:0] vcode = rx_ip_a  ? 3'b110 :
                        tx_ip_a  ? 3'b100 :
                        ext_ip_a ? 3'b101 :
+                       rx_ip_b  ? 3'b010 :
                        tx_ip_b  ? 3'b000 :
                        ext_ip_b ? 3'b001 : 3'b011;
     wire [7:0] rr2_b = ~wr9[0] ? wr2 :
@@ -160,11 +169,11 @@ module scc_85c30 #(
 
     function [7:0] rreg(input c, input [3:0] n);
         case (n)
-        4'd0, 4'd4:  rreg = c ? rr0_a : rr0_b;
-        4'd1, 4'd5:  rreg = c ? rr1_a : rr1_b;
+        4'd0, 4'd4:  rreg = (c == con) ? rr0_p : rr0_n;
+        4'd1, 4'd5:  rreg = (c == con) ? rr1_p : rr1_n;
         4'd2, 4'd6:  rreg = c ? wr2 : rr2_b;
         4'd3, 4'd7:  rreg = c ? rr3 : 8'h00;
-        4'd8:        rreg = c ? fifo[0][7:0] : 8'h00;
+        4'd8:        rreg = (c == con) ? fifo[0][7:0] : 8'h00;
         4'd9, 4'd13: rreg = wr13[c];
         4'd10, 4'd14: rreg = 8'h00;
         4'd12:       rreg = wr12[c];
@@ -180,7 +189,7 @@ module scc_85c30 #(
 
     // Reading the data, from the data port or as RR8, takes the head of the
     // FIFO.
-    wire pop = read & ch & (dc | (ptr[A] == 4'd8));
+    wire pop = read & (ch == con) & (dc | (ptr[ch] == 4'd8));
 
     integer i;
 
@@ -198,6 +207,17 @@ module scc_85c30 #(
         end
     endtask
 
+    // Channel c's receiver or transmitter turned on: the pins go to it.
+    // What the other channel had received is lost; a character waiting in
+    // the transmit buffer goes out once c's transmitter is on.
+    task follow(input c);
+        if (c != con) begin
+            con     <= c;
+            count   <= 2'd0;
+            overrun <= 1'b0;
+        end
+    endtask
+
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             for (i = 0; i < 2; i = i + 1) begin
@@ -209,6 +229,7 @@ module scc_85c30 #(
             end
             wr2      <= 8'h00;
             wr9      <= 8'h00;
+            con      <= B;
             count    <= 2'd0;
             overrun  <= 1'b0;
             fifo[0]  <= 9'd0; fifo[1] <= 9'd0; fifo[2] <= 9'd0;
@@ -240,11 +261,11 @@ module scc_85c30 #(
             //----------------------------------------------------------
             // Transmitter: move the buffer to the shift register.
             //----------------------------------------------------------
-            if (tx_full & ~tx_busy & ~tx_load & wr5[A][3]) begin
+            if (tx_full & ~tx_busy & ~tx_load & wr5[con][3]) begin
                 tx_shift_data <= tx_buf;
                 tx_load       <= 1'b1;
                 tx_full       <= 1'b0;
-                if (wr1[A][1]) tx_ip[A] <= 1'b1;
+                if (wr1[con][1]) tx_ip[con] <= 1'b1;
             end
 
             //----------------------------------------------------------
@@ -258,7 +279,7 @@ module scc_85c30 #(
                     fifo[1] <= fifo[2];
                     n = n - 2'd1;
                 end
-                if (rx_strobe & wr3[A][0]) begin
+                if (rx_strobe & wr3[con][0]) begin
                     if (n == 2'd3) begin
                         // Full: the newest character is lost, as when the
                         // real part's shift register overruns the FIFO.
@@ -280,7 +301,7 @@ module scc_85c30 #(
             // CPU reads
             //----------------------------------------------------------
             if (read) begin
-                if (dc) rdata <= ch ? fifo[0][7:0] : 8'h00;
+                if (dc) rdata <= (ch == con) ? fifo[0][7:0] : 8'h00;
                 else begin
                     rdata   <= rreg(ch, ptr[ch]);
                     ptr[ch] <= 4'd0;
@@ -292,21 +313,21 @@ module scc_85c30 #(
             //----------------------------------------------------------
             if (write) begin
                 if (dc) begin
-                    // WR8, transmit data. Channel B's goes nowhere.
-                    if (ch) begin
-                        tx_buf  <= wdata;
-                        tx_full <= 1'b1;
-                    end else if (wr1[B][1]) begin
-                        tx_ip[B] <= 1'b1;
+                    // WR8, transmit data. The other channel's goes nowhere.
+                    if (ch == con) begin
+                        tx_buf    <= wdata;
+                        tx_full   <= 1'b1;
+                        tx_ip[ch] <= 1'b0;
+                    end else if (wr1[ch][1]) begin
+                        tx_ip[ch] <= 1'b1;
                     end
-                    if (ch == 1'b1) tx_ip[A] <= 1'b0;
                 end else if (ptr[ch] == 4'd0) begin
                     // WR0: pointer and command
                     ptr[ch] <= {wdata[5:3] == 3'b001, wdata[2:0]};
                     case (wdata[5:3])
                     3'b010: ext_ip[ch] <= 1'b0;  // reset ext/status interrupts
                     3'b101: tx_ip[ch] <= 1'b0;   // reset Tx int pending
-                    3'b110: if (ch) overrun <= 1'b0;   // error reset
+                    3'b110: if (ch == con) overrun <= 1'b0;   // error reset
                     default: ;                   // the rest have no effect here
                     endcase
                 end else begin
@@ -314,17 +335,20 @@ module scc_85c30 #(
                     case (ptr[ch])
                     4'd1:  wr1[ch]  <= wdata;
                     4'd2:  wr2      <= wdata;
-                    4'd3:  wr3[ch]  <= wdata;
+                    4'd3:  begin wr3[ch] <= wdata; if (wdata[0]) follow(ch); end
                     4'd4:  wr4[ch]  <= wdata;
-                    4'd5:  wr5[ch]  <= wdata;
-                    4'd8:  if (ch) begin tx_buf <= wdata; tx_full <= 1'b1;
-                                         tx_ip[A] <= 1'b0; end
+                    4'd5:  begin wr5[ch] <= wdata; if (wdata[3]) follow(ch); end
+                    4'd8:  if (ch == con) begin tx_buf <= wdata; tx_full <= 1'b1;
+                                                tx_ip[ch] <= 1'b0; end
                     4'd9: begin
                         case (wdata[7:6])
-                        2'b01: reset_channel(B);
+                        2'b01: begin
+                            reset_channel(B);
+                            if (con == B) begin count <= 2'd0; overrun <= 1'b0; tx_full <= 1'b0; end
+                        end
                         2'b10: begin
                             reset_channel(A);
-                            count <= 2'd0; overrun <= 1'b0; tx_full <= 1'b0;
+                            if (con == A) begin count <= 2'd0; overrun <= 1'b0; tx_full <= 1'b0; end
                         end
                         2'b11: begin
                             reset_channel(A);

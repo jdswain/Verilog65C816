@@ -37,8 +37,8 @@
 	screen    = $700000
 	vid_mode  = $0380		;bit 0: 1 = text
 	palette   = $0240		;16 x {r, g, b, -}
-	scc_ctl   = $0822		;channel A control: RR0
-	scc_data  = $0823
+	scc_ctl   = $0820		;channel B control: RR0
+	scc_data  = $0821
 	adb_cmd   = $0280
 	adb_status = $0281		;busy, done, timeout, srq, count[3:0]
 	adb_ctrl  = $0283		;read: bit 0 = collision

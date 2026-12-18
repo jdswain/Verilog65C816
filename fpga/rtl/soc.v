@@ -79,8 +79,8 @@ module soc #(
     // top level overrides it with an absolute path for synthesis.
     parameter         FONT_HEX  = "fpga/rom/font_st8x16.hex",
     parameter integer DIVISOR   = 234,      // clk cycles per serial bit
-    // The SCC at $0820: 1, emulated here, channel A on rxd/txd (the Tang
-    // Nano's USB bridge); 0, the carrier's own Z85C80 on the external bus,
+    // The SCC at $0820: 1, emulated here, a channel on rxd/txd (the Tang
+    // Nano's USB bridge: B, OS16's console, or A, as scc_85c30.v says); 0, the carrier's own Z85C80 on the external bus,
     // and rxd/txd unused (txd idles high).
     parameter         SCC_EMU   = 1,
     parameter         USE_SDRAM = 1,
@@ -414,7 +414,7 @@ module soc #(
 
     //------------------------------------------------------------------
     // R6501 serial port, for the Forth map only. In the default map the
-    // serial port is the SCC's channel A (below, with the external bus):
+    // serial port is the SCC's channel B (below, with the external bus):
     // the emulated one's on rxd/txd, or the carrier's own.
     //------------------------------------------------------------------
     wire [7:0] ser_q;
@@ -697,7 +697,7 @@ module soc #(
     //
     // The SCC half of the Z85C80 on the carrier, at the address the carrier
     // gives it: card select 2 of the external bus. With SCC_EMU this answers
-    // instead, with channel A on the board's serial port, and the bridge
+    // instead, with a channel on the board's serial port, and the bridge
     // never sees the access. It answers through the external bus's
     // handshake, so the wait-state logic is unchanged. Without SCC_EMU the
     // access goes to the bridge, and the real chip's interrupt comes in on

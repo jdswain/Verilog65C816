@@ -318,7 +318,7 @@ turn up.
   7 are centred on the jack's face, but their legs are not. The library
   is fixed but the PCB is not; fix them in the next PCB revision. On REV
   B, a jack fitted on the bottom side, still facing the edge, mirrors its
-  legs back: J2 and J3 are being refitted that way.
+  legs back: J3 is refitted that way, J2 not yet.
 - [ ] **The final board** carries the FPGA (4 layers, 180 x 150 mm); see
   `docs/Hardware.md`.
 
@@ -327,13 +327,22 @@ turn up.
 - [ ] **Test a SCSI disk.** The 53C80 and the terminated bus check out
   from MiniMon (2026-12-16); the disk is in the post. Then Volumes, Disk
   Tool and SCSIDisk on it, and DMA channel 0.
-- [ ] **Complete and test serial.** The line drivers (U9-U12) and JP6 are
-  fitted (2026-12-18). J2 and J3 are mirrored and are being refitted on
-  the bottom side (above). Next: the cable, a Mini-DIN-8 plug to a DE9
-  female, for an FTDI USB serial cable. Plug 3 TxD- to DE9 2, 5 RxD- to
-  3, 4 GND and 8 RxD+ to 5, 1 HSKo to 8 CTS, 2 HSKi to 7 RTS, 7 GPi to 4
-  DTR, 6 TxD+ open. Then load a bitstream built at 74dfdf6 (the
-  default, `SCC_EMU=0`) to SRAM, with `BOARD_PORT` set to the adapter.
+- [x] **The serial console on the carrier** works (2026-12-18), on J3,
+  channel B. The line drivers (U9-U12) and JP6 are fitted. J3 is refitted
+  on the bottom side (above); J2 is not, so OS16, MiniMon and the test
+  tools moved the console to channel B. The cable is a Mini-DIN-8 plug to
+  a DE9 female, for an FTDI USB serial cable: plug 3 TxD- to DE9 2, 5
+  RxD- to 3, 4 GND and 8 RxD+ to 5, 1 HSKo to 8 CTS, 2 HSKi to 7 RTS, 7
+  GPi to 4 DTR, 6 TxD+ open. With the real SCC (`SCC_EMU=0`, loaded to
+  SRAM) and `BOARD_PORT` on the adapter: "OS16 boot" at reset, and a
+  serial boot (serialboot.py) loaded MiniMon's 247 records in 22.5 s and
+  ran the new kernel and Payload.
+  - [ ] Flash a real-SCC bitstream, and write the new kernel to the
+    floppy: the one there still prints on channel A.
+  - [ ] Rockwell Forth (`ForthConsole-T20K.asm`) and Business Basic
+    (`basic/console.asm`) still use channel A: move them to B for the
+    carrier. The emulated SCC follows them to A.
+  - [ ] Refit J2 on the bottom side too, for channel A.
 - [x] **Soft power** works (2026-12-18). With JP4's shunt out, the supply
   stays off when the Pico's input comes on, the power key turns it on,
   and holding the key for 4 s turns it off (the FPGA's off burst on the
