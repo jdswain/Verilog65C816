@@ -580,7 +580,9 @@ proposed earlier. Source: DS39935C.
   from each `TPOUT` and `TPIN` to its common node, 10R to 3.3V on the TX
   centre tap, 6.8 nF in series with each `TPIN`, 10 nF on both common nodes,
   into a HanRun HR911105A jack with the transformers, the 75R common-mode
-  network and two LEDs inside. **Check** the jack's LED pin polarity.
+  network and two LEDs inside. The LEDs' anodes are on the outer pins,
+  12 (amber, LED A) and 9 (green, LED B). REV B has LED B reversed, its
+  anode on ground ([`docs/Tasks.md`](Tasks.md)).
 * **Software:** unlike the W5100S it has no TCP/IP of its own; the 65C816
   runs the stack. em16 emulates it (`EmEth.Mod`, `-net`), so drivers can be
   written before the carrier exists.
@@ -1073,7 +1075,7 @@ repository's `gerbers/`).
 - [x] A 25 MHz crystal with 22 pF (**Check** the load capacitance), 12.4k
       on `RBIAS`, 10 µF on `VCAP`.
 - [x] The Figure 2-5 magnetics network into a HanRun HR911105A jack
-      (**Check** its LED pin polarity).
+      (LED B is reversed on REV B: its anode is pin 9, which is grounded).
 - [x] `/INT` into the interrupt node through the 74LVC1G07 and a jumper.
 
 ### ADB
@@ -1135,8 +1137,9 @@ requirement for the final board.
 2. Confirm the **Check** items:
    * the Z85C80 8 MHz grade's bus timing
    * the 82077AA's bus timing (its DOR gating is confirmed)
-   * the ENC424J600 crystal's load capacitance, and the HR911105A's LED
-     pin polarity
+   * the ENC424J600 crystal's load capacitance
+   * ~~the HR911105A's LED pin polarity~~ (anodes on 12 and 9; REV B has
+     the green LED, B, reversed)
    * ~~the DB-25 SCSI pinout against an Apple cable~~ (matches Apple's
      table, Technote HW 10)
    * ~~the Z85C80's chip enables~~ (`/CE1` the SCC, `/CE2` the SCSI, per

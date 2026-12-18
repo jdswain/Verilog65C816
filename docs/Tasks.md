@@ -171,9 +171,15 @@ re-formatted and rewritten on 2026-12-15 (all 160 tracks swept: no others).
     is dead in the jack. With EIDLED's LBCFG at 0001 (always on) the
     ENC's pin 9 gives 3.3 V at both ends of R39 (180R, no bridge), so no
     current flows; on the diode test J12 pins 10-9 read 0.84 V one way and
-    OL the other, against LED A's lit 1.9 V. Replace J12 (HR911105A) to
-    have it. OS16 614edf0 sets LED A for 100 Mbit/s and LED B for the
-    link and its frames.
+    OL the other, against LED A's lit 1.9 V. OS16 614edf0 sets LED A for
+    100 Mbit/s and LED B for the link and its frames. 2026-12-18: LED B
+    is reversed, not dead. A new J12 did the same. Out of the board, the
+    old jack's green LED lights with its anode on pin 9: the jack's LEDs
+    both have their anodes on the outer pins (9 and 12), but the
+    schematic draws B with its anode on 10 and grounds 9. The 0.84 V was
+    the ENC pin's clamp diode through R39, not the LED. The old jack's
+    green LED, soldered the right way round on the back of the board
+    (anode to pin 10, cathode to pin 9), works. A board issue (below).
   - U15 fitted. Its first test showed no IRQ# from the ENC's /INT; after
     probing it passed five of five (a marginal joint, probably: reflow U15,
     check JP11 seats). The probing also reset the ENC once. 2026-12-17:
@@ -287,9 +293,14 @@ Design faults and additions for the next carrier PCB. Add to it as they
 turn up.
 
 - [ ] **Inverted mini-DIN connectors.** J1 (ADB) is mirrored, measured
-  1-2 and 3-4; J2 and J3 (serial) are probably the same. The library is
-  fixed, the PCB is not (below).
+  1-2 and 3-4. J2 and J3 (serial) are the same, measured 2026-12-18: J2's
+  pin 7 is GND. The library is fixed, the PCB is not (below).
 - [ ] **JP1 has no inverted DENSEL** (below).
+- [ ] **J12's green LED is reversed.** The HR911105A has its LED anodes
+  on the outer pins, 9 and 12. The schematic's symbol draws LED B with
+  its anode on pin 10, so the board grounds the anode (pin 9) and drives
+  the cathode through R39. Swap pins 9 and 10 (fix the symbol). REV B
+  has a green LED soldered the right way round on the back.
 - [ ] **Add an LCD power connector.**
 - [ ] **Add sound.**
 
@@ -303,8 +314,11 @@ turn up.
   floating; a drive that needs the other level for high density gets
   nothing. Add the inverter (or a pull-down option) in the next revision.
 - [ ] **Mirrored mini-DIN footprints.** J1 (ADB) is mirrored 1-2 and 3-4.
-  The library is fixed but the PCB is not; J2 and J3 (serial) are likely
-  the same. Fix them in the next PCB revision.
+  J2 and J3 (serial) are mirrored too, 1-2, 3-5, 4-7 and 6-8: pins 4 and
+  7 are centred on the jack's face, but their legs are not. The library
+  is fixed but the PCB is not; fix them in the next PCB revision. On REV
+  B, a jack fitted on the bottom side, still facing the edge, mirrors its
+  legs back: J2 and J3 are being refitted that way.
 - [ ] **The final board** carries the FPGA (4 layers, 180 x 150 mm); see
   `docs/Hardware.md`.
 
@@ -313,8 +327,13 @@ turn up.
 - [ ] **Test a SCSI disk.** The 53C80 and the terminated bus check out
   from MiniMon (2026-12-16); the disk is in the post. Then Volumes, Disk
   Tool and SCSIDisk on it, and DMA channel 0.
-- [ ] **Complete and test serial.** The SCC's line drivers are not fitted
-  yet, and J2 and J3 are probably mirrored like J1 (see above).
+- [ ] **Complete and test serial.** The line drivers (U9-U12) and JP6 are
+  fitted (2026-12-18). J2 and J3 are mirrored and are being refitted on
+  the bottom side (above). Next: the cable, a Mini-DIN-8 plug to a DE9
+  female, for an FTDI USB serial cable. Plug 3 TxD- to DE9 2, 5 RxD- to
+  3, 4 GND and 8 RxD+ to 5, 1 HSKo to 8 CTS, 2 HSKi to 7 RTS, 7 GPi to 4
+  DTR, 6 TxD+ open. Then load a bitstream built at 74dfdf6 (the
+  default, `SCC_EMU=0`) to SRAM, with `BOARD_PORT` set to the adapter.
 - [x] **Soft power** works (2026-12-18). With JP4's shunt out, the supply
   stays off when the Pico's input comes on, the power key turns it on,
   and holding the key for 4 s turns it off (the FPGA's off burst on the
