@@ -66,9 +66,9 @@ def records(mem):
 
 class Board:
     def __init__(self):
-        ports = sorted(glob.glob('/dev/cu.usbserial-*'))
+        ports = [os.environ['BOARD_PORT']] if os.environ.get('BOARD_PORT') else sorted(glob.glob('/dev/cu.usbserial-*'))
         if not ports:
-            sys.exit('no board found (no /dev/cu.usbserial-*)')
+            sys.exit('no board found (no /dev/cu.usbserial-*; set BOARD_PORT)')
         try:
             self.fd = os.open(ports[-1], os.O_RDWR | os.O_NONBLOCK | os.O_NOCTTY)
         except OSError as e:

@@ -5,9 +5,12 @@
 // memory and peripherals, and the pixel clock (video_pll.v) for the display,
 // 25.2 MHz for 640x480 or 64.8 MHz for 1024x768. video.v's line buffer is the crossing between them.
 //
-// The serial port goes to the onboard BL616, which presents it to the host as
-// a USB serial device -- no external adapter is needed. DIVISOR is the system
-// clock over 115200, rounded: well inside the ~2% an 8N1 link tolerates.
+// The serial port is the SCC's channel A. By default that is the carrier's
+// Z85C80, its port J2 at 115200 from its own 7.3728 MHz clock. With
+// `make bit SCC_EMU=1` the SCC is emulated in the FPGA instead (scc_85c30.v)
+// on the onboard BL616, which presents it to the host as a USB serial
+// device: no carrier or adapter needed. DIVISOR is the system clock over
+// 115200, rounded: well inside the ~2% an 8N1 link tolerates.
 //
 // The board's LEDs are common anode, so they light on a logic low; `soc` drives
 // them active high and we invert here.
@@ -92,6 +95,14 @@ module top_tang20k #(
     localparam XGA = (`VIDEO_RES == 1024);
 `else
     localparam XGA = 0;
+`endif
+
+    // The SCC, from `make bit SCC_EMU=1` (rom_path.vh): emulated on the
+    // BL616's serial port, else the carrier's.
+`ifdef SCC_EMU_DEF
+    localparam SCC_EMU = `SCC_EMU_DEF;
+`else
+    localparam SCC_EMU = 0;
 `endif
 
     //------------------------------------------------------------------
@@ -237,6 +248,7 @@ module top_tang20k #(
         .ROM_HEX(ROM_HEX),
         .FONT_HEX(FONT_HEX),
         .DIVISOR(DIVISOR),
+        .SCC_EMU(SCC_EMU),
         .SYS_HZ(SYS_HZ),
         .XGA(XGA),
         .MAP(`ROM_MAP),

@@ -37,7 +37,8 @@
 //     latches the channel's external/status interrupt pending (RR3 bit 3
 //     A, bit 0 B; vector codes 101 and 001) until WR0 Reset Ext/Status
 //     Interrupts. They do not set the serial rate, and RR0's zero count
-//     bit reads 0. OS16 uses channel B's as its clock tick.
+//     bit reads 0. OS16 once used channel B's as its clock tick; its tick
+//     is now the tick timer's (timer.v).
 //
 // Not emulated: synchronous modes, the other external/status interrupts, the
 // interrupt-under-service chain (Reset Highest IUS is accepted and does

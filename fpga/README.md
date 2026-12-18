@@ -1437,8 +1437,11 @@ lookup tables relative to the source file.
 
 The console's serial port is channel A of a Z85C30 SCC, the SCC half of the
 Z85C80 that will be on the carrier board ([`docs/Hardware.md`](../docs/Hardware.md)).
-Until the board exists, `rtl/scc_85c30.v` emulates it at the address the real
-chip will have, so software moves across unchanged.
+By default the bitstream leaves `$0820`-`$082F` to the carrier's chip, on
+the external bus. Built with `make bit SCC_EMU=1`, `rtl/scc_85c30.v`
+emulates it instead at the same address, on the BL616's serial port, for a
+Tang Nano without the carrier; software moves across unchanged. The rest of
+this section is the emulation.
 
 | Address | Register |
 |---|---|

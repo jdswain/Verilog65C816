@@ -18,6 +18,10 @@ Two hard-won details about this board's USB bridge:
   * Closing and reopening the UART wedges it. Everything here runs on a single
     file descriptor, changing line settings with termios rather than reopening.
 
+With the carrier, the console is its own serial port (J2), on a USB serial
+adapter: set BOARD_PORT to the adapter's /dev/cu.* and everything here uses
+that instead. Without it, the port is the bridge's, as above.
+
 The boot banner is printed once at reset and the monitor is silent afterwards,
 so `boot` holds the port open across programming to catch it. Reading after
 programming shows nothing -- that is the monitor waiting for input, not a fault.
@@ -31,9 +35,11 @@ BAUD = termios.B115200
 
 
 def find_port():
+    if os.environ.get('BOARD_PORT'):
+        return os.environ['BOARD_PORT']     # the carrier's port, on an adapter
     ports = sorted(glob.glob('/dev/cu.usbserial-*'))
     if not ports:
-        sys.exit("no board found (no /dev/cu.usbserial-*)")
+        sys.exit("no board found (no /dev/cu.usbserial-*; set BOARD_PORT)")
     return ports[-1]          # highest = channel B = the UART
 
 

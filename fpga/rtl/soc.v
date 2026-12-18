@@ -39,8 +39,9 @@
 //                   $0800+$00.. card 0 (IO0#)   $0820.. card 2 (IO2#)
 //                   $0810..     card 1 (IO1#)   $0830.. card 3 (IO3#)
 //                 and mirrored every 64 bytes to the end of the window.
-//                 $0820-$082F is the emulated SCC (scc_85c30.v), the serial
-//                 port, which answers instead of card 2.
+//                 With SCC_EMU, $0820-$082F is the emulated SCC (scc_85c30.v),
+//                 the serial port, which answers instead of card 2; without
+//                 it, card 2 is the carrier's Z85C80 SCC, the serial port.
 //
 // The boot ROM is a SOFT SWITCH. $0300 bit 0 resets to 1 (ROM mapped) and
 // clearing it hands the ROM's range back to SDRAM, vectors included. Writes
@@ -78,6 +79,10 @@ module soc #(
     // top level overrides it with an absolute path for synthesis.
     parameter         FONT_HEX  = "fpga/rom/font_st8x16.hex",
     parameter integer DIVISOR   = 234,      // clk cycles per serial bit
+    // The SCC at $0820: 1, emulated here, channel A on rxd/txd (the Tang
+    // Nano's USB bridge); 0, the carrier's own Z85C80 on the external bus,
+    // and rxd/txd unused (txd idles high).
+    parameter         SCC_EMU   = 1,
     parameter         USE_SDRAM = 1,
     // Memory map selection.
     //   MAP_MINIMON: 8 KB ROM at $E000, I/O block at $0200-$0FFF (SCC at $0820)
@@ -192,8 +197,8 @@ module soc #(
     //                       its own enable), 6 DMA channel 2 (Ethernet);
     //                       each is the source's own level
     //                       (cleared at the source), before the mask. Bit
-    //                       4 is the emulated SCC; the real one will be on
-    //                       the card line, bit 3
+    //                       4 is the emulated SCC (SCC_EMU), else 0: the
+    //                       real one is on the card line, bit 3
     //   $0441 IMASK         1 = the source reaches the IRQ; $FF at reset
     // The rest of $0440-$044F reads 0; the tick timer is at $0450
     // (timer.v), and $0440-$045F repeats at $0460.
@@ -409,7 +414,8 @@ module soc #(
 
     //------------------------------------------------------------------
     // R6501 serial port, for the Forth map only. In the default map the
-    // serial port is the SCC's channel A (below, with the external bus).
+    // serial port is the SCC's channel A (below, with the external bus):
+    // the emulated one's on rxd/txd, or the carrier's own.
     //------------------------------------------------------------------
     wire [7:0] ser_q;
     wire       ser_txd, scc_txd;
@@ -689,35 +695,48 @@ module soc #(
     //------------------------------------------------------------------
     // Emulated SCC, $0820-$082F
     //
-    // The SCC half of the Z85C80 that will be on the carrier, at the
-    // address the carrier gives it: card select 2 of the external bus. Until
-    // the board exists this answers instead, with channel A on the board's
-    // serial port, and the bridge never sees the access. It answers through
-    // the external bus's handshake, so the wait-state logic is unchanged.
+    // The SCC half of the Z85C80 on the carrier, at the address the carrier
+    // gives it: card select 2 of the external bus. With SCC_EMU this answers
+    // instead, with channel A on the board's serial port, and the bridge
+    // never sees the access. It answers through the external bus's
+    // handshake, so the wait-state logic is unchanged. Without SCC_EMU the
+    // access goes to the bridge, and the real chip's interrupt comes in on
+    // the cards' line (ext_irq, through JP6), not on ISTAT bit 4.
     //------------------------------------------------------------------
     wire       scc_slot = (addr[6:4] == 3'd2);     // slot 2, mirrored as the bridge's
-    wire       scc_req  = vld & sel_ext & scc_slot;
     wire [7:0] scc_q;
+    wire       scc_ack;
     wire       bridge_ack;
-    reg  [1:0] scc_st;                  // 0 idle, 1 ack, 2 gap
-    wire       scc_cs = scc_req & (scc_st == 2'd0);
-    wire       scc_ack = (scc_st == 2'd1);
 
-    always @(posedge clk or negedge rst_n) begin
-        if (!rst_n) scc_st <= 2'd0;
-        else case (scc_st)
-            2'd0:    if (scc_req) scc_st <= 2'd1;
-            2'd1:    scc_st <= 2'd2;     // the CPU takes the data and moves on
-            default: scc_st <= 2'd0;
-        endcase
+    generate
+    if (SCC_EMU != 0) begin : g_scc
+        wire       scc_req  = vld & sel_ext & scc_slot;
+        reg  [1:0] scc_st;                  // 0 idle, 1 ack, 2 gap
+        wire       scc_cs = scc_req & (scc_st == 2'd0);
+        assign     scc_ack = (scc_st == 2'd1);
+
+        always @(posedge clk or negedge rst_n) begin
+            if (!rst_n) scc_st <= 2'd0;
+            else case (scc_st)
+                2'd0:    if (scc_req) scc_st <= 2'd1;
+                2'd1:    scc_st <= 2'd2;     // the CPU takes the data and moves on
+                default: scc_st <= 2'd0;
+            endcase
+        end
+
+        scc_85c30 #(.DIVISOR(DIVISOR)) u_scc (
+            .clk(clk), .rst_n(rst_n),
+            .addr(addr[1:0]), .wdata(wdata), .rdata(scc_q),
+            .cs(scc_cs), .we(we), .int_n(scc_int_n),
+            .rxd(rxd), .txd(scc_txd)
+        );
+    end else begin : g_noscc
+        assign scc_ack   = 1'b0;
+        assign scc_q     = 8'h00;
+        assign scc_int_n = 1'b1;
+        assign scc_txd   = 1'b1;
     end
-
-    scc_85c30 #(.DIVISOR(DIVISOR)) u_scc (
-        .clk(clk), .rst_n(rst_n),
-        .addr(addr[1:0]), .wdata(wdata), .rdata(scc_q),
-        .cs(scc_cs), .we(we), .int_n(scc_int_n),
-        .rxd(rxd), .txd(scc_txd)
-    );
+    endgenerate
 
     assign ext_ack = bridge_ack | scc_ack;
     assign ext_q   = scc_ack ? scc_q : bridge_q;
@@ -729,7 +748,7 @@ module soc #(
     ) u_ext (
         .clk(clk), .rst_n(rst_n),
         .addr(addr[10:0]), .wdata(wdata), .rdata(bridge_q),
-        .req(vld & sel_ext & ~scc_slot), .we(we), .ack(bridge_ack),
+        .req(vld & sel_ext & ~(scc_slot & (SCC_EMU != 0))), .we(we), .ack(bridge_ack),
         .dma_req(dma_breq), .dma_we(dma_bwe), .dma_slot(dma_bslot), .dma_addr(dma_baddr),
         .dma_tc(dma_btc), .dma_wdata(dma_bwdata), .dma_ack(dma_back),
         .card_reset(card_reset), .irq(ext_irq),

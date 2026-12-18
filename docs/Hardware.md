@@ -27,7 +27,7 @@ Each item is marked:
 | CPU, cache, 8 MB SDRAM, boot ROM | 65C816 core, GW2AR-18 | FPGA | Built |
 | Video, 640x480 HDMI, text and 16-colour graphics | | FPGA | Built |
 | Blitter | | FPGA | Built |
-| Console serial | Z85C30 SCC channel A | Emulated in the FPGA on the BL616 USB bridge; the real chip's port A is the modem Mini-DIN-8 | Emulation built; it replaced the ACIA |
+| Console serial | Z85C30 SCC channel A | The carrier's Z85C80, port A on the modem Mini-DIN-8; `make bit SCC_EMU=1` emulates it in the FPGA on the BL616 USB bridge instead | Built, both |
 | Keyboard and mouse | ADB host | FPGA, plus a transistor and a divider | Working on a breadboard; Drawn |
 | Two serial ports, Mac Mini-DIN-8s at RS-422/423 levels | Z85C80 SCC half, a 26C31 and two 26C32s | Carrier | Drawn |
 | SCSI, an internal 50-pin header and an external DB-25 | Z85C80 SCSI half (53C80) | Carrier | Drawn |
@@ -325,8 +325,8 @@ register. See [DMA.md](DMA.md#registers).
 
 ## Interrupts
 
-**Built:** the tick timer, the two DMA channels, the card `IRQ#` and the
-emulated SCC share the 65C816's single `IRQ`, through the interrupt status
+**Built:** the tick timer, the two DMA channels, the card `IRQ#` (the
+carrier's SCC among the cards) and the emulated SCC, when built, share the 65C816's single `IRQ`, through the interrupt status
 and mask registers at `$0440` and `$0441` (below). Bit 0 of `$0340` still
 reads the card line.
 
@@ -443,9 +443,13 @@ the modem port, channel B the printer port.
   unplugged port reads idle with CTS and DCD asserted. The 10k pull-ups on
   `/CTS` and `/DCD` are the '05 gates' loads.
 * `/DTR//REQ` and `/W//REQ` are not connected.
-* **Console:** the BL616 USB bridge, through the FPGA's emulation of channel
-  A, at 115200 8N1. The real channel A is the console when a real serial
-  port is wanted.
+* **Console:** the real channel A, J2, at 115200 8N1 from the 7.3728 MHz
+  clock on `/RTxCA` (x16, time constant 0). A bitstream built with
+  `make bit SCC_EMU=1` puts the console on the BL616 USB bridge instead,
+  through the FPGA's emulation of channel A, for a Tang Nano without the
+  carrier.
+* **Interrupt:** the SCC's `/INT` reaches the IRQ node through JP6; fit it
+  for an interrupt-driven port. The console polls.
 
 ## SCSI
 
@@ -801,7 +805,9 @@ the real part unchanged.
 ### SCC (built)
 
 `rtl/scc_85c30.v` emulates enough of the Z85C30 for a polled or interrupt
-driven serial console, at `$0820`-`$0823`.
+driven serial console, at `$0820`-`$0823`. Only a bitstream built with
+`make bit SCC_EMU=1` has it; by default the carrier's own chip answers
+there.
 * Channel A is the board's serial port, on the BL616 USB bridge.
 * Channel B has no pins.
 
