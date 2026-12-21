@@ -9,7 +9,7 @@ Assemble in a work directory, not here, with the monitor's definitions on
 the include path:
 
 ```sh
-F=~/Developer/1av/65/Verilog65C816/fpga
+F=~/Developer/micro/65/Verilog65C816/fpga
 as -I $F/rom -o secio.hex $F/tools/floppy/secio.asm
 ```
 

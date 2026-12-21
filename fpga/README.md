@@ -816,7 +816,7 @@ input is the fix when that starts to matter.
 ## Building the ROM
 
 ```sh
-make rom                       # MON_DIR=~/Developer/1av/65/OS16/rom
+make rom                       # MON_DIR=~/Developer/micro/65/OS16/rom
 make rom MON_DIR=/path/to/rom  # elsewhere
 ```
 

@@ -12,7 +12,7 @@
 #=============================================================================
 IVERILOG ?= iverilog
 VVP      ?= vvp
-AS816    ?= $(HOME)/Developer/1av/65/65Tools/bin/as
+AS816    ?= $(HOME)/Developer/micro/65/65Tools/bin/as
 
 TOP      := top_tang20k
 ROOT     := ..
@@ -45,7 +45,7 @@ FONT     := rom/font_st8x16.hex
 
 # Where the monitor sources live: MiniMon is rom/ of the OS16 repository
 # (github.com/jdswain/OS16), beside this one.
-MON_DIR  ?= $(HOME)/Developer/1av/65/OS16/rom
+MON_DIR  ?= $(HOME)/Developer/micro/65/OS16/rom
 
 # Real board ratio: 27 MHz crystal, 115200 baud.
 REAL_PARAMS := -Ptb_soc.DIVISOR=234 -Ptb_soc.CLK_HALF=19 \
@@ -95,7 +95,7 @@ rom:
 # MiniMon's ld command and starts it, then passes the terminal through until
 # control-]. The board must be running a MiniMon that has ld, and nothing else
 # may have the serial port open. L="HEX 1F 2 + ." types lines instead.
-FORTH_SRC   ?= $(HOME)/Developer/1av/65/RockwellForth/src
+FORTH_SRC   ?= $(HOME)/Developer/micro/65/RockwellForth/src
 FORTH_ENTRY ?= c008
 forth:
 	cd $(FORTH_SRC) && $(AS816) -o $(CURDIR)/rom/forth.hex -Dmachine='"T20K"' ForthDevelopment.asm

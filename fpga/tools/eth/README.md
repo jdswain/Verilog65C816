@@ -3,7 +3,7 @@
 These programs were written while bringing up the 65-16 carrier's ENC424J600 (select 5, `$0850`) and the SoC's DMA channel 2. Each one runs under MiniMon and is built and loaded like the floppy programs (`../floppy/README.md`):
 
 ```sh
-F=~/Developer/1av/65/Verilog65C816/fpga
+F=~/Developer/micro/65/Verilog65C816/fpga
 as -I $F/rom -o enctest.hex $F/tools/eth/enctest.asm
 python3 $F/tools/mload.py enctest.hex 2000
 ```
